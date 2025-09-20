@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: ai-chat-postgres
+    environment:
+      POSTGRES_DB: ai_multimodal_chat
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    networks:
+      - ai-chat-network
+
+  api:
+    build:
+      context: .
+      dockerfile: src/AiMultimodalChat.API/Dockerfile
+    container_name: ai-chat-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=ai_multimodal_chat;Username=postgres;Password=password
+      - OpenAI__ApiKey=${OPENAI_API_KEY}
+      - Anthropic__ApiKey=${ANTHROPIC_API_KEY}
+      - Google__ApiKey=${GOOGLE_API_KEY}
+      - DeepSeek__ApiKey=${DEEPSEEK_API_KEY}
+    ports:
+      - "7001:80"
+    depends_on:
+      - postgres
+    volumes:
+      - ./uploads:/app/wwwroot/uploads
+    networks:
+      - ai-chat-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai-chat-frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost:7001/api
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    networks:
+      - ai-chat-network
+
+volumes:
+  postgres_data:
+
+networks:
+  ai-chat-network:
+    driver: bridge
